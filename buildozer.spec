@@ -14,6 +14,7 @@ android.archs = arm64-v8a, armeabi-v7a
 android.allow_backup = False
 android.ndk_api = 24
 android.ndk = 28c
+android.accept_sdk_license = true
 
 [buildozer]
 log_level = 2
