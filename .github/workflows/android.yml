@@ -1,13 +1,12 @@
 name: Build NEXORA Android APK
+
 on:
   workflow_dispatch:
   push:
-    branches: [main, master]
+    branches:
+      - main
     paths:
-      - '**.py'
-      - '**.kv'
-      - 'buildozer.spec'
-      - 'assets/**'
+      - '**'
       - '.github/workflows/android.yml'
 
 permissions:
@@ -15,35 +14,91 @@ permissions:
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-22.04
-    timeout-minutes: 60
+
+    env:
+      P4A_RELEASE_KEYSTORE: ""
+      ANDROID_HOME: /home/runner/.buildozer/android/platform/android-sdk
+      ANDROID_SDK_ROOT: /home/runner/.buildozer/android/platform/android-sdk
+
     steps:
-      - name: Checkout
+      # 1. دریافت سورس پروژه
+      - name: Checkout Repository
         uses: actions/checkout@v4
-      - name: Set up Java
+
+      # 2. نصب Python
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+          cache: pip
+
+      # 3. نصب Java
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: '3.11'
-      - name: Install system dependencies
+
+      # 4. نصب وابستگی‌های سیستم
+      - name: Install System Dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y git zip unzip autoconf libtool pkg-config \
-            zlib1g-dev libncurses5-dev libncursesw5-dev libtinfo6 cmake \
-            libffi-dev libssl-dev build-essential ccache
-      - name: Install Buildozer
+          sudo apt-get install -y \
+            git zip unzip \
+            build-essential \
+            autoconf automake libtool \
+            pkg-config \
+            zlib1g-dev \
+            libncurses5-dev \
+            libncursesw5-dev \
+            libtinfo5 \
+            cmake \
+            libffi-dev \
+            libssl-dev
+
+      # 5. نصب Buildozer و Cython
+      - name: Install Build Tools
         run: |
           python -m pip install --upgrade pip setuptools wheel
-          pip install buildozer cython==0.29.36
-      - name: Build APK
-        run: buildozer -v android debug
-      - name: Upload APK artifact
+          pip install cython==0.29.33
+          pip install buildozer
+
+      # 6. بررسی فایل‌های پروژه
+      - name: Validate Project
+        run: |
+          test -f main.py
+          test -f buildozer.spec
+          echo "Project files found successfully."
+
+      # 7. پذیرش خودکار لایسنس و ساخت APK
+      - name: Build NEXORA APK
+        shell: bash
+        run: |
+          set +o pipefail
+          yes | buildozer -v android debug
+
+      # 8. بررسی خروجی
+      - name: Verify APK
+        run: |
+          mkdir -p output
+          find bin -name "*.apk" -type f -exec cp {} output/ \;
+          test -n "$(find output -name '*.apk' -type f)"
+          ls -lh output/
+
+      # 9. انتشار فایل APK
+      - name: Upload APK Artifact
         uses: actions/upload-artifact@v4
         with:
-          name: nexora-android-apk
-          path: bin/*.apk
+          name: NEXORA-Android-APK
+          path: output/*.apk
           if-no-files-found: error
+          retention-days: 30
+
+      # 10. انتشار گزارش خطا در صورت شکست
+      - name: Build Failure Notice
+        if: failure()
+        run: |
+          echo "NEXORA Android build failed."
+          echo "Check the previous steps for error details."
