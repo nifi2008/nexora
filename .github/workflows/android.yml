@@ -6,28 +6,25 @@ on:
     branches:
       - main
 
-permissions:
-  contents: read
-
 jobs:
   build:
-    name: Build NEXORA APK
+    name: Build Android APK
     runs-on: ubuntu-22.04
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Setup Python
+      - name: Set Up Python
         uses: actions/setup-python@v5
         with:
-          python-version: '3.11'
+          python-version: "3.11"
 
-      - name: Setup Java
+      - name: Set Up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: "17"
 
       - name: Install System Dependencies
         run: |
@@ -40,51 +37,41 @@ jobs:
             zlib1g-dev \
             libncurses5-dev \
             libncursesw5-dev \
-            libtinfo5 \
+            libtinfo6 \
             cmake \
             libffi-dev \
-            libssl-dev
+            libssl-dev \
+            gettext \
+            libltdl-dev
 
-      - name: Install Build Tools
+      - name: Install Buildozer
         run: |
-          python -m pip install --upgrade pip setuptools wheel
-          pip install cython==0.29.33
-          pip install buildozer
+          python -m pip install --upgrade pip
+          python -m pip install buildozer
+          python -m pip install Cython==0.29.33
 
-      - name: Validate Project
+      - name: Check Project Files
         run: |
           test -f main.py
           test -f buildozer.spec
-          echo "NEXORA project validated."
 
       - name: Accept Android SDK Licenses
         run: |
-          mkdir -p "$HOME/.android"
-          touch "$HOME/.android/repositories.cfg"
-          yes | buildozer android update || true
+          mkdir -p "$ANDROID_HOME/licenses"
+          yes | sdkmanager --licenses || true
 
-      - name: Build Android APK
+      - name: Clean Previous Android Build
         run: |
-          yes | buildozer -v android debug
+          rm -rf .buildozer
+          rm -rf bin
 
-      - name: Verify APK
+      - name: Build NEXORA APK
         run: |
-          mkdir -p output
-          find bin -type f -name "*.apk" -exec cp {} output/ \;
-          test -n "$(find output -name '*.apk' -type f)"
+          buildozer -v android debug
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
           name: NEXORA-Android-APK
-          path: output/*.apk
+          path: bin/*.apk
           if-no-files-found: error
-          retention-days: 30
-
-      - name: Build Information
-        if: success()
-        run: echo "NEXORA APK built successfully!"
-
-      - name: Failure Information
-        if: failure()
-        run: echo "Build failed. Check previous steps."
