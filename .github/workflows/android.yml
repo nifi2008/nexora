@@ -6,6 +6,9 @@ on:
     branches:
       - main
 
+env:
+  PYTHONFORANDROID_PREREQUISITES_INSTALL_INTERACTIVE: "0"
+
 jobs:
   build:
     name: Build Android APK
@@ -55,12 +58,11 @@ jobs:
           test -f main.py
           test -f buildozer.spec
 
-      - name: Accept Android SDK Licenses
+      - name: Verify Android Configuration
         run: |
-          mkdir -p "$ANDROID_HOME/licenses"
-          yes | sdkmanager --licenses || true
+          grep -E '^android\.(minapi|ndk_api|ndk|accept_sdk_license)[[:space:]]*=' buildozer.spec
 
-      - name: Clean Previous Android Build
+      - name: Clean Previous Build
         run: |
           rm -rf .buildozer
           rm -rf bin
